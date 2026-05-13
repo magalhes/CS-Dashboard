@@ -1,0 +1,18 @@
+{
+  "name": "cs-dashboard",
+  "version": "1.0.0",
+  "description": "CS Dashboard — disparos WhatsApp para clientes Before/SysCor com sync Supabase e Jira",
+  "scripts": {
+    "start":  "concurrently \"node proxy.js\" \"npx live-server --port=3000 --open=index.html\"",
+    "proxy":  "node proxy.js",
+    "server": "npx live-server --port=3000 --open=index.html",
+    "dev":    "npx live-server --port=3000 --open=index.html"
+  },
+  "keywords": ["cs", "whatsapp", "jira", "supabase", "before"],
+  "author": "Lucas Magalhães <lucas.magalhaes@before.com.br>",
+  "dependencies": {
+    "concurrently": "^8.2.2",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}

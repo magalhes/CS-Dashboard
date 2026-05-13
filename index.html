@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carteira de Clientes </title>
+<link rel="stylesheet" href="styles/main.css">
+<!-- Supabase JS SDK (UMD) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loading-screen" style="position:fixed;inset:0;background:#0f172a;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+  <div style="width:10px;height:10px;background:#22c55e;border-radius:50%"></div>
+  <div style="color:#fff;font-size:14px;font-weight:600">CS Dashboard · Before</div>
+  <div id="loading-msg" style="color:#94a3b8;font-size:12px">Carregando dados do Supabase…</div>
+</div>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-top">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <div class="h-title">CS Dashboard · Before</div>
+        <div class="h-sub">Lucas · SysCor / Gemobile</div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="sn"    id="sT">0</div><div class="sl">Total</div></div>
+      <div class="stat"><div class="sn g"  id="sE">0</div><div class="sl">Enviados</div></div>
+      <div class="stat"><div class="sn b"  id="sG">0</div><div class="sl">c/ Grupo</div></div>
+      <div class="stat"><div class="sn r"  id="sR">0</div><div class="sl">Retenção</div></div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+    <div class="prog" style="flex:1"><div class="pf" id="pf" style="width:0%"></div></div>
+    <div id="db-status" style="font-size:10px;color:#94a3b8;white-space:nowrap">⏳ conectando…</div>
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div class="tb">
+  <button class="fb on"  onclick="filt('all',this)">Todos</button>
+  <button class="fb" onclick="filt('ret',this)" style="border-color:#fca5a5;color:#dc2626">🔴 Retenção</button>
+  <button class="fb" onclick="filt('age',this)">🟡 Ag. Agenda</button>
+  <button class="fb" onclick="filt('aco',this)">🔵 Acompanhamento</button>
+  <button class="fb" onclick="filt('env',this)">✅ Enviados</button>
+  <button class="fb" onclick="filt('pnd',this)">⏳ Não enviados</button>
+  <button class="fb" onclick="filt('grp',this)">💬 Com grupo</button>
+  <div class="tb-right">
+    <input class="search" type="text" placeholder="Buscar…" oninput="doSearch(this.value)">
+    <button class="btn-sm btn-imp" onclick="openImport()">⬆ Importar</button>
+    <button class="btn-sm btn-add" onclick="openAdd()">+ Cliente</button>
+  </div>
+</div>
+
+<!-- GRID DE CARDS -->
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty" style="display:none">Nenhum cliente encontrado.</div>
+
+<!-- MODAL: EDITAR / NOVO CLIENTE -->
+<div class="ovl" id="ovl" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="mhd">
+      <div class="m-title" id="mTitle">Editar Cliente</div>
+      <button class="m-x" onclick="closeModal()">✕</button>
+    </div>
+    <div class="mbody">
+      <input type="hidden" id="mKey">
+      <div class="f-row">
+        <div class="f"><label>Empresa</label><input id="mEmp" type="text"></div>
+        <div class="f"><label>Key Jira</label><input id="mJK" type="text" placeholder="CS-7"></div>
+      </div>
+      <div class="f"><label>Nome do contato</label><input id="mNome" type="text"></div>
+      <div class="f-row">
+        <div class="f"><label>WhatsApp</label><input id="mWa"  type="text" placeholder="67 99999-0000"></div>
+        <div class="f"><label>Celular</label>  <input id="mCel" type="text" placeholder="67 99999-0000"></div>
+      </div>
+      <div class="f-row">
+        <div class="f">
+          <label>Status</label>
+          <select id="mSt">
+            <option value="age">Aguardando próxima agenda</option>
+            <option value="aco">Em acompanhamento</option>
+            <option value="ret">Em retenção</option>
+            <option value="sus">Acompanhamento suspenso</option>
+            <option value="exp">Em expansão</option>
+            <option value="enc">Encerrado</option>
+          </select>
+          <div class="jsync" id="jStMsg"></div>
+        </div>
+        <div class="f">
+          <label>Data de vencimento (Jira)</label>
+          <input id="mDue" type="date">
+          <div class="jsync" id="jDueMsg"></div>
+        </div>
+      </div>
+      <div class="f-row">
+        <div class="f">
+          <label>Perfil</label>
+          <select id="mPf"><option value="">—</option><option>VIP</option><option>Preferencial</option><option>Comum</option></select>
+        </div>
+        <div class="f">
+          <label>Estágio</label>
+          <select id="mEst"><option value="">—</option><option>Adaptado</option><option>Engajado</option><option>Detrator</option></select>
+        </div>
+      </div>
+      <div class="f"><label>Link do grupo WhatsApp</label><input id="mGrp" type="text" placeholder="https://chat.whatsapp.com/..."></div>
+      <div class="f"><label>Observações</label><textarea id="mObs" rows="3"></textarea></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" id="btnSave" onclick="saveModal()">💾 Salvar e sincronizar Jira</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPORTAR / ARMAZENAMENTO -->
+<div class="ovl" id="ovlImp" style="display:none" onclick="if(event.target===this)document.getElementById('ovlImp').style.display='none'">
+  <div class="modal">
+    <div class="mhd">
+      <div class="m-title">Importar / Armazenamento</div>
+      <button class="m-x" onclick="document.getElementById('ovlImp').style.display='none'">✕</button>
+    </div>
+    <div class="mbody">
+      <div class="stor-opts">
+        <div class="stor-opt sel" id="sopt-local"  onclick="selSopt('local')"><h4>📁 Local (atual)</h4><p>localStorage no navegador. Dados ficam neste dispositivo.</p></div>
+        <div class="stor-opt"    id="sopt-sheets" onclick="selSopt('sheets')"><h4>📊 Google Sheets</h4><p>Importa clientes da planilha. Edições salvas localmente.</p></div>
+        <div class="stor-opt"    id="sopt-supa"   onclick="selSopt('supa')"><h4>🗄 Supabase</h4><p>Banco de dados online. Sync entre dispositivos.</p></div>
+      </div>
+      <div id="sopt-supa-info" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;font-size:12px;color:#1e40af;margin-bottom:12px">
+        Supabase já está configurado e ativo. Projeto: <strong>zyjiifrtxhxqofjxkrzt</strong> (sa-east-1).<br>
+        Acesse <strong>supabase.com/dashboard</strong> → Table Editor → <strong>cs_clients</strong> para ver os dados.
+      </div>
+
+      <div class="f">
+        <label>Importar da Google Sheets (CSV público)</label>
+        <p style="font-size:11px;color:var(--sl);margin-bottom:5px">Compartilhe como "Qualquer pessoa com o link pode ver", cole a URL de exportação CSV:</p>
+        <input class="imp-url" id="sheetUrl" type="text"
+          value="https://docs.google.com/spreadsheets/d/1WsdmYfFnBRz7KT2ZxxWa8Of5kQjnoqOQ9XLwSIU_hIU/export?format=csv&gid=325143671"
+          placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv&gid=...">
+        <button class="btn-imp-go" onclick="importSheet()">⬇ Importar clientes da planilha</button>
+      </div>
+
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--br)">
+        <p style="font-size:12px;font-weight:600;color:var(--mid);margin-bottom:8px">📥 Importar CSV direto do arquivo</p>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 11px;font-size:11px;color:#166534;margin-bottom:8px;line-height:1.6">
+          1. Abra sua planilha → <strong>Arquivo → Fazer download → CSV</strong><br>
+          2. Selecione o arquivo baixado abaixo:
+        </div>
+        <label style="display:block;width:100%;padding:9px;border-radius:7px;border:1.5px dashed var(--br);background:#f8fafc;cursor:pointer;font-size:12px;text-align:center;color:var(--sl)">
+          📂 Selecionar arquivo CSV da planilha
+          <input type="file" accept=".csv,.CSV" onchange="importCSV(this)" style="display:none">
+        </label>
+      </div>
+
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--br)">
+        <p style="font-size:11px;font-weight:600;color:var(--sl);margin-bottom:6px">Backup JSON</p>
+        <div style="display:flex;gap:8px">
+          <button onclick="exportJSON()" style="flex:1;padding:7px;border-radius:7px;border:1.5px solid var(--br);background:#fff;cursor:pointer;font-size:12px">⬇ Exportar JSON</button>
+          <label style="flex:1;padding:7px;border-radius:7px;border:1.5px solid var(--br);background:#fff;cursor:pointer;font-size:12px;text-align:center">
+            ⬆ Importar JSON<input type="file" accept=".json" onchange="importJSON(this)" style="display:none">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- SCRIPTS (ordem importa: config → state → supabase → helpers → jira → render → actions → modal → filters → import → main) -->
+<script src="src/config.js"></script>
+<script src="src/state.js"></script>
+<script src="src/supabase.js"></script>
+<script src="src/helpers.js"></script>
+<script src="src/jira.js"></script>
+<script src="src/render.js"></script>
+<script src="src/actions.js"></script>
+<script src="src/modal.js"></script>
+<script src="src/filters.js"></script>
+<script src="src/import.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
